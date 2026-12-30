@@ -1,0 +1,9 @@
+name: hopf_env
+channels:
+  - defaults
+dependencies:
+  - python=3.12
+  - eigen
+  - gxx_linux-64
+  - nodejs==22.23.5
+prefix: /dssg/home/acct-USER/USER/.conda/envs/hopf_env
