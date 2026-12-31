@@ -146,11 +146,27 @@ def plot_curve_grid(fig, gs_grid, row_specs, show_panel_a=True):
                 ax.text(-0.50, 1.24, 'a', transform=ax.transAxes, fontsize=10.5, fontweight='bold', va='top', ha='left')
 
 # ==============================================================================
-# MAIN FIGURE 7: Top (a) 3x5 Core Curves + Bottom (b) Matched-Weight Slices + (c) Empirical Mirror
+# MAIN FIGURE 7: Top (a) 3x5 Core Curves + Bottom (b) Slices + (c) Empirical Mirror + Right (d) 8x8 / (e) Young E3 Forest
 # ==============================================================================
-fig = plt.figure(figsize=(190 / 25.4, 178 / 25.4), dpi=300, facecolor='white')
-gs_outer = gridspec.GridSpec(2, 1, figure=fig, height_ratios=[2.15, 1.05],
-                             hspace=0.30, left=0.095, right=0.985, top=0.94, bottom=0.06)
+E3_DIR  = './full_cohort_data/mechanism_checks/formal_review'
+maps_df = pd.read_csv(f'{E3_DIR}/maps.csv')
+e3_df   = pd.read_csv(f'{E3_DIR}/E3.csv')
+NET8_DISP = ['Vis', 'SMN', 'DAN', 'VAN', 'Lim', 'FPN', 'DMN', 'Sub']
+NET8_RAW  = ['Vis', 'SMN', 'DAN', 'SN',  'Lim', 'FPN', 'DMN', 'Sub']
+
+def vec36_to_lower8(col_name):
+    M = np.full((8, 8), np.nan, dtype=float)
+    lookup = dict(zip(maps_df['block'], maps_df[col_name]))
+    for i, a in enumerate(NET8_RAW):
+        for j in range(i + 1):
+            b = NET8_RAW[j]
+            key = f'{b}_{a}'
+            M[i, j] = lookup[key]
+    return M
+
+fig = plt.figure(figsize=(212 / 25.4, 192 / 25.4), dpi=300, facecolor='white')
+gs_outer = gridspec.GridSpec(2, 1, figure=fig, height_ratios=[1.88, 1.18],
+                             hspace=0.29, left=0.080, right=0.985, top=0.945, bottom=0.062)
 
 gs_top = gridspec.GridSpecFromSubplotSpec(3, 5, subplot_spec=gs_outer[0], hspace=0.24, wspace=0.14)
 core_rows = [
@@ -160,14 +176,14 @@ core_rows = [
 ]
 plot_curve_grid(fig, gs_top, core_rows, show_panel_a=True)
 
-# Bottom row: Panel b (Strict matched-weight slices) + Panel c (Empirical UKB vs In silico mirror)
-gs_bot = gridspec.GridSpecFromSubplotSpec(1, 2, subplot_spec=gs_outer[1], width_ratios=[1.22, 1.0], wspace=0.38)
+# Bottom row: Panel b (Slices) + Panel c (Empirical Mirror) + Panel d (Lower-Tri 8x8 E3 Matrices)
+gs_bot = gridspec.GridSpecFromSubplotSpec(1, 3, subplot_spec=gs_outer[1], width_ratios=[1.12, 0.96, 1.38], wspace=0.34)
 
 # --- Panel b: Strict Matched-Weight Slices (Δ Sim_Seg_All) ---
 ax_b = fig.add_subplot(gs_bot[0, 0])
 bbb = ax_b.get_position()
-ax_b.set_position([bbb.x0 + 0.058, bbb.y0, bbb.width - 0.048, bbb.height])
-ax_b.text(-0.36, 1.12, 'b', transform=ax_b.transAxes, fontsize=10.5, fontweight='bold', va='top', ha='left')
+ax_b.set_position([bbb.x0 + 0.042, bbb.y0, bbb.width - 0.036, bbb.height])
+ax_b.text(-0.42, 1.13, 'b', transform=ax_b.transAxes, fontsize=10.5, fontweight='bold', va='top', ha='left')
 
 slice_specs = [
     ('Global_Comp vs Global_Coop_Matched', 'Global Comp vs Coop\n(med. |W|=22.9)', COL_COOP),
@@ -193,11 +209,11 @@ for i, (ckey, clbl, ctrl_c) in enumerate(slice_specs):
               fontweight='bold' if pv < 0.05 else 'normal', color='#222222' if pv < 0.05 else '#666666')
 
 ax_b.set_yticks(yb)
-ax_b.set_yticklabels([x[1] for x in slice_specs], fontsize=6.0)
-ax_b.set_xlim(-0.155, 0.032)
-ax_b.set_xlabel(r'Interpolated $\Delta$ Sim_Seg_All at common budget ($N=500$)', fontsize=6.6)
-ax_b.set_title('Subject-specific common weight budget', fontsize=7.4, fontweight='bold', pad=6)
-ax_b.legend(loc='lower left', fontsize=5.3, frameon=True, facecolor='white', edgecolor='#DDDDDD')
+ax_b.set_yticklabels([x[1] for x in slice_specs], fontsize=5.6)
+ax_b.set_xlim(-0.188, 0.032)
+ax_b.set_xlabel(r'Interpolated $\Delta$ Sim_Seg_All at common budget ($N=500$)', fontsize=6.2)
+ax_b.set_title('Subject-specific common weight budget', fontsize=7.0, fontweight='bold', pad=6)
+ax_b.legend(loc='upper left', bbox_to_anchor=(0.01, 0.78), fontsize=4.6, frameon=True, facecolor='white', edgecolor='#DDDDDD')
 
 # --- Panel c: Empirical UKB (N=36,521) Aging Direction vs In Silico Ablation Mirror ---
 ax_c = fig.add_subplot(gs_bot[0, 1])
@@ -228,16 +244,84 @@ ax_c.bar(xc + wc, coop_vals, width=wc, color=COL_COOP, alpha=0.85, label='In sil
 
 for i in range(len(mirror_specs)):
     ax_c.text(xc[i] - wc, emp_vals[i] + (0.04 if emp_vals[i] >= 0 else -0.05),
-              f'{emp_vals[i]:+.2f}', ha='center', va='bottom' if emp_vals[i] >= 0 else 'top', fontsize=5.4, color=COL_TEAL, fontweight='bold')
+              f'{emp_vals[i]:+.2f}', ha='center', va='bottom' if emp_vals[i] >= 0 else 'top', fontsize=4.7, color=COL_TEAL, fontweight='bold')
     ax_c.text(xc[i], comp_vals[i] + (0.04 if comp_vals[i] >= 0 else -0.05),
-              f'{comp_vals[i]:+.2f}', ha='center', va='bottom' if comp_vals[i] >= 0 else 'top', fontsize=5.4, color=COL_COMP, fontweight='bold')
+              f'{comp_vals[i]:+.2f}', ha='center', va='bottom' if comp_vals[i] >= 0 else 'top', fontsize=4.7, color=COL_COMP, fontweight='bold')
 
 ax_c.set_xticks(xc)
-ax_c.set_xticklabels([x[2] for x in mirror_specs], fontsize=6.4)
+ax_c.set_xticklabels([x[2] for x in mirror_specs], fontsize=5.8)
 ax_c.set_ylim(-1.65, 0.72)
-ax_c.set_ylabel('Standardized shift (s.d. units)', fontsize=6.8)
-ax_c.set_title('Empirical UKB aging vs in silico ablation\n(3/3 directional match for Comp vs 0/3 Coop)', fontsize=7.2, fontweight='bold', pad=6)
-ax_c.legend(loc='lower right', fontsize=5.3, frameon=True, facecolor='white', edgecolor='#DDDDDD')
+ax_c.set_ylabel('Standardized shift (s.d.)', fontsize=6.4)
+ax_c.set_title('Empirical UKB vs in silico\n(3/3 Comp vs 0/3 Coop)', fontsize=6.8, fontweight='bold', pad=6)
+ax_c.legend(loc='lower right', fontsize=4.6, frameon=True, facecolor='white', edgecolor='#DDDDDD')
+
+# --- Right column: Panel d (top, 3 lower-tri 8x8 matrices) + Panel e (bottom, compact young E3 forest) ---
+gs_de = gridspec.GridSpecFromSubplotSpec(2, 1, subplot_spec=gs_bot[0, 2], height_ratios=[1.15, 0.92], hspace=0.58)
+gs_d  = gridspec.GridSpecFromSubplotSpec(1, 3, subplot_spec=gs_de[0], wspace=0.12)
+cmap_tri = plt.cm.RdBu_r.copy()
+cmap_tri.set_bad(color='white')
+
+d_specs = [
+    ('quality',          'Emp. Long.\n(N=2,478)'),
+    ('Comp_100',         'Comp 100%\n(r=+0.521)'),
+    ('Coop_Matched_100', 'Coop 100%\n(r=−0.401)'),
+]
+d_axes = []
+for km, (col_m, ttl_m) in enumerate(d_specs):
+    axm = fig.add_subplot(gs_d[0, km])
+    d_axes.append(axm)
+    M = vec36_to_lower8(col_m)
+    vmax = float(np.nanpercentile(np.abs(M), 97))
+    im = axm.imshow(M, cmap=cmap_tri, vmin=-vmax, vmax=vmax, aspect='equal', interpolation='nearest')
+    axm.set_title(ttl_m, fontsize=5.8, fontweight='bold' if km == 0 else 'normal', pad=3)
+    axm.set_xticks(range(8)); axm.set_xticklabels(NET8_DISP, rotation=90, fontsize=4.5)
+    axm.tick_params(length=1.8, pad=1.2)
+    if km == 0:
+        axm.set_yticks(range(8)); axm.set_yticklabels(NET8_DISP, fontsize=4.5)
+        axm.text(-0.36, 1.38, 'd', transform=axm.transAxes, fontsize=10.5, fontweight='bold', va='top', ha='left')
+    else:
+        axm.set_yticks([])
+    axm.spines['top'].set_visible(False)
+    axm.spines['right'].set_visible(False)
+    axm.spines['left'].set_linewidth(0.5)
+    axm.spines['bottom'].set_linewidth(0.5)
+
+bb_d0 = d_axes[0].get_position(); bb_d2 = d_axes[2].get_position()
+fig.text(0.5 * (bb_d0.x0 + bb_d2.x1), bb_d0.y1 + 0.032,
+         r'36-block spatial pattern (young $N=100$)',
+         ha='center', va='bottom', fontsize=6.5, fontweight='bold')
+cax_d = fig.add_axes([bb_d0.x0 + 0.04, bb_d0.y0 - 0.036, (bb_d2.x1 - bb_d0.x0) - 0.08, 0.006])
+cb_d = fig.colorbar(im, cax=cax_d, orientation='horizontal')
+cb_d.set_ticks([-vmax, 0, vmax]); cb_d.set_ticklabels(['−', '0', '+'], fontsize=4.8)
+cb_d.outline.set_linewidth(0.4)
+
+# --- Panel e: Compact Young-Only 36-block Spatial Alignment Forest Plot ---
+ax_e = fig.add_subplot(gs_de[1])
+bbe = ax_e.get_position()
+ax_e.set_position([bbe.x0 + 0.032, bbe.y0 - 0.012, bbe.width - 0.032, bbe.height + 0.012])
+ax_e.text(-0.36, 1.24, 'e', transform=ax_e.transAxes, fontsize=10.5, fontweight='bold', va='top', ha='left')
+
+y_order = ['Comp_50', 'Coop_Matched_50', 'Comp_100', 'Coop_Matched_100']
+y_lbls  = ['Comp 50%', 'Coop 50%', 'Comp 100%', 'Coop 100%']
+e3_cs = e3_df[(e3_df['map']=='cross') & (e3_df['scope']=='36')].set_index('contrast')
+e3_lg = e3_df[(e3_df['map']=='quality') & (e3_df['scope']=='36')].set_index('contrast')
+
+for i, c in enumerate(y_order):
+    col_dot = COL_COMP if c.startswith('Comp') else COL_COOP
+    r1, lo1, hi1 = e3_cs.loc[c, ['r', 'lo', 'hi']]
+    ax_e.errorbar(r1, i - 0.16, xerr=[[r1-lo1], [hi1-r1]], fmt='D', ms=2.8, mfc='white', mec=col_dot,
+                  ecolor=col_dot, lw=0.85, alpha=0.80, label='Cross-sec. (36.3k)' if i == 0 else None)
+    r2, lo2, hi2 = e3_lg.loc[c, ['r', 'lo', 'hi']]
+    ax_e.errorbar(r2, i + 0.16, xerr=[[r2-lo2], [hi2-r2]], fmt='o', ms=3.3, color=col_dot,
+                  lw=1.20, label='Longit. (2,478)' if i == 0 else None)
+
+ax_e.axvline(0.0, color='#444444', ls='--', lw=0.7)
+ax_e.set_yticks(np.arange(4)); ax_e.set_yticklabels(y_lbls, fontsize=5.2)
+ax_e.invert_yaxis()
+ax_e.set_xlim(-0.82, 0.85)
+ax_e.tick_params(axis='x', labelsize=5.2)
+ax_e.set_xlabel('36-block spatial Pearson r (95% CI)', fontsize=5.6)
+ax_e.legend(loc='upper left', bbox_to_anchor=(0.01, 1.02), fontsize=4.4, frameon=False, handletextpad=0.3, labelspacing=0.15)
 
 for ext in ['png', 'pdf', 'svg']:
     fig.savefig(f'{F7_DIR}/Figure7_Virtual_Ablation_TableGrid.{ext}', dpi=300 if ext == 'png' else None)
