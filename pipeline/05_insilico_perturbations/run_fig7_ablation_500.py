@@ -25,8 +25,8 @@ import h5py
 from scipy.signal import butter, filtfilt, detrend, hilbert
 
 os.environ['HDF5_USE_FILE_LOCKING'] = 'FALSE'
-BASE = os.path.expanduser('~/WULab/Lifespan_GEC')
-UKB  = os.path.expanduser('~/Data/UKBiobank')
+BASE = os.path.expanduser('.')
+UKB  = os.path.expanduser('./ukb_data')
 SHARD_DIR = os.path.join(BASE, 'outputs/full_cohort_fbc376/inst2')
 WORK_DIR  = os.path.join(BASE, 'fig7_ablation')
 sys.path.insert(0, BASE)

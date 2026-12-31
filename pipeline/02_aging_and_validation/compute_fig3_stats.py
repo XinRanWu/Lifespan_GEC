@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import t as t_dist
 import statsmodels.api as sm
-from patsy import dmatrix
+from patsy import dmatrix, build_design_matrices
 
 STEP1 = '/path/to/Lifespan_GEC/full_cohort_data/step1_extracted'
 DATA  = '/path/to/Lifespan_GEC/full_cohort_data'
@@ -96,10 +96,9 @@ MACRO = [
     ('Coop_Control_W',      'Coop Control W+',     1e3),
 ]
 age_grid = np.linspace(46.0, 81.0, 120)
-B_fit  = np.asarray(dmatrix('cr(x, df=4)', {'x': age}))
-B_grid = np.asarray(dmatrix('cr(x, df=4, lower_bound=45.0, upper_bound=82.0)', {'x': age_grid}))
-# Refit B_fit with identical explicit bounds so B_grid matches 100%
-B_fit  = np.asarray(dmatrix('cr(x, df=4, lower_bound=45.0, upper_bound=82.0)', {'x': np.clip(age, 45.0, 82.0)}))
+B_fit_dm = dmatrix('cr(x, df=4, lower_bound=45.0, upper_bound=82.0)', {'x': np.clip(age, 45.0, 82.0)})
+B_fit    = np.asarray(B_fit_dm)
+B_grid   = np.asarray(build_design_matrices([B_fit_dm.design_info], {'x': age_grid})[0])
 
 print('=== 1. 5 Core Macro Endophenotypes (N = 36,521) ===')
 macro_curves = {'age_grid': age_grid}

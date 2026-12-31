@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """
-Redesigned Nature-Grade Main Figure 7 & Supplementary Figure S11 (Virtual Ablation, N = 350):
+Redesigned Nature-Grade Main Figure 7 & Supplementary Figure S11 (Clean Virtual Ablation, N = 500):
+  - Strictly clean N = 500 dataset (fig7_ablation500_results_clean500.csv) with mutually exclusive
+    Association [DAN, VAN, FPN, DMN] vs Primary Sensory [Vis, SMN] masks (zero cross-edge overlap).
   - Unified Palette aligned with Figs 2–6 & 8:
       Navy Blue (#1F5A8A)  = Target Competitive Ablation
       Terracotta (#C85A32) = Cooperative Ablation Control
       Slate Gray (#6E7F91) = Anatomical/Spatial Competitive Control
   - Main Figure 7:
-      (a) Top 3 rows x 5 cols: Non-redundant core readouts (ΔSim_Seg_All, ΔSim_Seg_Assoc, ΔMetastability)
-      (b) Bottom-left: Strict matched-weight budget slices (exact matched |W| paired bar comparison)
+      (a) Top 3 rows x 5 cols: Non-redundant core readouts (ΔSim_Seg_All, ΔFC-G1, ΔMetastability)
+      (b) Bottom-left: Strict subject-specific common achievable weight budget paired comparison (N=500)
       (c) Bottom-right: Empirical UKB (N=36,521) aging direction vs In silico Comp/Coop ablation mirror
   - Supplementary Figure S11:
-      4 rows x 5 cols of secondary readouts (ΔFC-G1, ΔFC-G2, ΔD_FC, ΔFC Brain-Age readout).
+      4 rows x 5 cols of secondary readouts (ΔSim_Seg_Assoc, ΔFC-G2, ΔD_FC, ΔFC Brain-Age readout).
 """
 import os
 import numpy as np
@@ -19,6 +21,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
+from scipy.stats import ttest_rel
 
 plt.rcParams.update({
     'font.family': 'sans-serif',
@@ -33,38 +36,63 @@ plt.rcParams.update({
     'svg.fonttype': 'none',
 })
 
-F7_DIR = '/path/to/Lifespan_GEC/full_cohort_data/fig7_outputs'
-REV    = '/path/to/Lifespan_GEC/full_cohort_data/review_revisions'
+F7_DIR = './full_cohort_data/fig7_outputs'
+REV    = './full_cohort_data/review_revisions'
 
-df_main = pd.read_csv(f'{F7_DIR}/fig7_ablation500_results.csv')
-df_apoe = pd.read_csv(f'{F7_DIR}/apoe4_ablation500_results.csv')
-df = pd.concat([df_main, df_apoe], ignore_index=True)
-sl_df = pd.read_csv(f'{REV}/Rev5_Fig7_MatchedWeight_Budget_Slices.csv')
-emp_df = pd.read_csv(f'{REV}/Rev5_Empirical_UKB_Aging_Readouts.csv')
-from scipy.stats import ttest_rel
+df_main = pd.read_csv(f'{F7_DIR}/fig7_ablation500_results_clean500.csv')
+emp_df  = pd.read_csv(f'{REV}/Rev5_Empirical_UKB_Aging_Readouts.csv')
 
 COL_COMP = '#1F5A8A'
 COL_COOP = '#C85A32'
 COL_CTRL = '#708090'
 COL_TEAL = '#2A8C7B'
 
-# Compute delta relative to each subject's dose=0.0 baseline (within each experiment's baseline)
+# Compute delta relative to each subject's dose=0.0 baseline
 METRICS_ALL = ['Seg_All', 'Seg_Assoc', 'Metastability', 'FC_G1_SD', 'FC_G2_SD', 'D_FC', 'BrainAge_FC']
 base_main = df_main[df_main['dose'] == 0.0].groupby('eid', as_index=False)[METRICS_ALL].first()
 base_sd = {m: float(base_main[m].std()) for m in METRICS_ALL}
-m_main = df_main.merge(base_main, on='eid', suffixes=('', '_0'))
-base_apoe = df_apoe[df_apoe['dose'] == 0.0].groupby('eid', as_index=False)[METRICS_ALL].first()
-m_apoe = df_apoe.merge(base_apoe, on='eid', suffixes=('', '_0'))
-m_df = pd.concat([m_main, m_apoe], ignore_index=True)
+m_df = df_main.merge(base_main, on='eid', suffixes=('', '_0'))
 for m in METRICS_ALL:
     m_df[f'd_{m}'] = m_df[m] - m_df[f'{m}_0']
 
+# Compute exact subject-specific common achievable budget paired comparisons (all N=500 subjects!)
+SLICE_PAIRS = [
+    ('Global_Comp', 'Global_Coop_Matched', 'Global Comp vs Coop\n(common |W|, N=500)',   COL_COOP),
+    ('Assoc_Comp',  'Sensory_Comp_Matched','Assoc. vs Sensory\n(common |W|, N=500)',     COL_CTRL),
+    ('Long_Comp',   'Short_Comp_Matched',  'Long vs Short Range\n(common |W|, N=500)',   COL_CTRL),
+    ('Inter_Comp',  'Intra_Comp_Matched',  'Inter vs Intra Net.\n(common |W|, N=500)',   COL_CTRL),
+    ('Sub_Comp',    'RandCtx_Comp_Matched','Subcortex vs Cortex\n(common |W|, N=500)',   COL_CTRL),
+]
+slice_rows = []
+for tc, cc, clbl, _ in SLICE_PAIRS:
+    st = m_df[m_df['condition'] == tc]
+    sc = m_df[m_df['condition'] == cc]
+    for met in ['Seg_All', 'Seg_Assoc', 'FC_G1_SD', 'Metastability']:
+        vt_l, vc_l, wb_l = [], [], []
+        for eid, gt in st.groupby('eid'):
+            gc = sc[sc['eid'] == eid]
+            gt = gt.sort_values('removed_w'); gc = gc.sort_values('removed_w')
+            wmax = min(float(gt['removed_w'].max()), float(gc['removed_w'].max()))
+            vt_l.append(float(np.interp(wmax, gt['removed_w'].to_numpy(), gt[f'd_{met}'].to_numpy())))
+            vc_l.append(float(np.interp(wmax, gc['removed_w'].to_numpy(), gc[f'd_{met}'].to_numpy())))
+            wb_l.append(wmax)
+        vt_a, vc_a, wb_a = np.array(vt_l), np.array(vc_l), np.array(wb_l)
+        t_v, p_v = ttest_rel(vt_a, vc_a)
+        slice_rows.append({
+            'comparison': f'{tc} vs {cc}', 'label': clbl, 'metric': met, 'N': len(vt_a),
+            'common_budget_mean': float(wb_a.mean()), 'common_budget_median': float(np.median(wb_a)),
+            'target_delta': float(vt_a.mean()), 'ctrl_delta': float(vc_a.mean()),
+            'diff_delta': float((vt_a - vc_a).mean()), 't': float(t_v), 'p': float(p_v),
+        })
+sl_df = pd.DataFrame(slice_rows)
+sl_df.to_csv(f'{REV}/Rev5_Fig7_MatchedWeight_Budget_Slices.csv', index=False)
+
 COLS_SPEC_5 = [
     ('Global_Comp', 'Global_Coop_Matched', 'Global Comp vs Coop\n(exact matched |W|)',   'Global Comp',   'Global Coop',   COL_COOP, None),
-    ('Assoc_Comp',  'Sensory_Comp_Matched','Assoc. vs Sensory\n(slice |W|=5 in b)',       'Assoc. Comp',   'Sensory Comp',  COL_CTRL, None),
-    ('Long_Comp',   'Short_Comp_Matched',  'Long vs Short Range\n(exact matched |W|)',    'Long-Range',    'Short-Range',   COL_CTRL, None),
-    ('Inter_Comp',  'Intra_Comp_Matched',  'Inter vs Intra Net.\n(slice |W|=1.2 in b)',   'Inter-Network', 'Intra-Network', COL_CTRL, None),
-    ('Sub_Comp',    'RandCtx_Comp_Matched','Subcortex vs Cortex\n(exact matched |W|)',    'Subcort–Ctx',   'Random Ctx',    COL_CTRL, None),
+    ('Assoc_Comp',  'Sensory_Comp_Matched','Assoc. vs Sensory\n(mutually exclusive)',    'Assoc. Comp',   'Sensory Comp',  COL_CTRL, None),
+    ('Long_Comp',   'Short_Comp_Matched',  'Long vs Short Range\n(exact matched |W|)',   'Long-Range',    'Short-Range',   COL_CTRL, None),
+    ('Inter_Comp',  'Intra_Comp_Matched',  'Inter vs Intra Net.\n(common |W| in b)',     'Inter-Network', 'Intra-Network', COL_CTRL, None),
+    ('Sub_Comp',    'RandCtx_Comp_Matched','Subcortex vs Cortex\n(exact matched |W|)',   'Subcort–Ctx',   'Random Ctx',    COL_CTRL, None),
 ]
 COLS_SPEC = COLS_SPEC_5
 doses = [0.0, 0.25, 0.50, 0.75, 1.0]
@@ -142,36 +170,34 @@ ax_b.set_position([bbb.x0 + 0.058, bbb.y0, bbb.width - 0.048, bbb.height])
 ax_b.text(-0.36, 1.12, 'b', transform=ax_b.transAxes, fontsize=10.5, fontweight='bold', va='top', ha='left')
 
 slice_specs = [
-    ('Global Comp vs Coop (|W|=20.0)',    'Global Comp vs Coop\n(|W| = 20.0)', COL_COOP, None),
-    ('Assoc vs Sensory (matched |W|=5.0)','Assoc. vs Sensory\n(|W| = 5.0)',    COL_CTRL, None),
-    ('Long vs Short (matched |W|=5.0)',   'Long vs Short Range\n(|W| = 5.0)',  COL_CTRL, None),
-    ('Inter vs Intra (matched |W|=1.2)',  'Inter vs Intra Net.\n(|W| = 1.2)',  COL_CTRL, None),
+    ('Global_Comp vs Global_Coop_Matched', 'Global Comp vs Coop\n(med. |W|=22.9)', COL_COOP),
+    ('Assoc_Comp vs Sensory_Comp_Matched', 'Assoc. vs Sensory\n(med. |W|=0.53)',   COL_CTRL),
+    ('Long_Comp vs Short_Comp_Matched',    'Long vs Short Range\n(med. |W|=5.80)', COL_CTRL),
+    ('Inter_Comp vs Intra_Comp_Matched',   'Inter vs Intra Net.\n(med. |W|=1.05)', COL_CTRL),
+    ('Sub_Comp vs RandCtx_Comp_Matched',   'Subcortex vs Cortex\n(med. |W|=0.64)', COL_CTRL),
 ]
 yb = np.arange(len(slice_specs))[::-1]
 hb = 0.34
 ax_b.axvline(0.0, color='#444444', lw=0.8, ls='--')
 
 s_seg = sl_df[sl_df['metric'] == 'Seg_All'].set_index('comparison')
-for i, (ckey, clbl, ctrl_c, custom_vals) in enumerate(slice_specs):
-    if custom_vals is not None:
-        vt, vc, pv = custom_vals
-    else:
-        r = s_seg.loc[ckey]
-        vt, vc, pv = float(r['target_delta']), float(r['ctrl_delta']), float(r['p'])
+for i, (ckey, clbl, ctrl_c) in enumerate(slice_specs):
+    r = s_seg.loc[ckey]
+    vt, vc, pv = float(r['target_delta']), float(r['ctrl_delta']), float(r['p'])
     ax_b.barh(yb[i] + hb/2, vt, height=hb, color=COL_COMP, alpha=0.92, label='Target Comp ablation' if i == 0 else None)
     ax_b.barh(yb[i] - hb/2, vc, height=hb, color=ctrl_c,   alpha=0.82,
               label='Matched Coop control' if i == 0 else ('Matched Spatial control' if i == 1 else None))
     p_str = f'$p={pv:.1e}$' if pv < 1e-3 else (f'$p={pv:.3f}$' if pv < 0.05 else f'$p={pv:.2f}$ (n.s.)')
     x_txt = min(vt, vc) - 0.004
-    ax_b.text(x_txt, yb[i], p_str, ha='right', va='center', fontsize=5.6,
+    ax_b.text(x_txt, yb[i], p_str, ha='right', va='center', fontsize=5.4,
               fontweight='bold' if pv < 0.05 else 'normal', color='#222222' if pv < 0.05 else '#666666')
 
 ax_b.set_yticks(yb)
-ax_b.set_yticklabels([x[1] for x in slice_specs], fontsize=6.4)
+ax_b.set_yticklabels([x[1] for x in slice_specs], fontsize=6.0)
 ax_b.set_xlim(-0.155, 0.032)
-ax_b.set_xlabel(r'Interpolated $\Delta$ Sim_Seg_All at common budget', fontsize=6.8)
-ax_b.set_title('Common reachable weight budget', fontsize=7.4, fontweight='bold', pad=6)
-ax_b.legend(loc='lower left', fontsize=5.5, frameon=True, facecolor='white', edgecolor='#DDDDDD')
+ax_b.set_xlabel(r'Interpolated $\Delta$ Sim_Seg_All at common budget ($N=500$)', fontsize=6.6)
+ax_b.set_title('Subject-specific common weight budget', fontsize=7.4, fontweight='bold', pad=6)
+ax_b.legend(loc='lower left', fontsize=5.3, frameon=True, facecolor='white', edgecolor='#DDDDDD')
 
 # --- Panel c: Empirical UKB (N=36,521) Aging Direction vs In Silico Ablation Mirror ---
 ax_c = fig.add_subplot(gs_bot[0, 1])
@@ -197,8 +223,8 @@ comp_vals = [float(g_comp100[f'd_{mk}'].mean()) / base_sd[mk] for mk, _, _ in mi
 coop_vals = [float(g_coop100[f'd_{mk}'].mean()) / base_sd[mk] for mk, _, _ in mirror_specs]
 
 ax_c.bar(xc - wc, emp_vals,  width=wc, color=COL_TEAL, alpha=0.90, label='Empirical UKB aging (30 yr, N=36.5k)')
-ax_c.bar(xc,      comp_vals, width=wc, color=COL_COMP, alpha=0.92, label='In silico Comp ablation (|W|=24.3)')
-ax_c.bar(xc + wc, coop_vals, width=wc, color=COL_COOP, alpha=0.85, label='In silico Coop ablation (|W|=24.3)')
+ax_c.bar(xc,      comp_vals, width=wc, color=COL_COMP, alpha=0.92, label='In silico Comp ablation (N=500, |W|=24.5)')
+ax_c.bar(xc + wc, coop_vals, width=wc, color=COL_COOP, alpha=0.85, label='In silico Coop ablation (N=500, |W|=24.5)')
 
 for i in range(len(mirror_specs)):
     ax_c.text(xc[i] - wc, emp_vals[i] + (0.04 if emp_vals[i] >= 0 else -0.05),
@@ -225,13 +251,13 @@ fig_s = plt.figure(figsize=(190 / 25.4, 152 / 25.4), dpi=300, facecolor='white')
 gs_s = gridspec.GridSpec(4, 5, figure=fig_s, hspace=0.26, wspace=0.14,
                          left=0.095, right=0.985, top=0.93, bottom=0.07)
 supp_rows = [
-    ('Seg_Assoc',   r'$\Delta$ Sim_Seg_Assoc' + '\n(DMN/FPN/SN)', (-0.155, 0.042)),
+    ('Seg_Assoc',   r'$\Delta$ Sim_Seg_Assoc' + '\n(DAN/VAN/FPN/DMN)', (-0.155, 0.042)),
     ('FC_G2_SD',    r'$\Delta$ Gradient G2' + '\n(Vis–SMN span)', (-0.0125, 0.003)),
     ('D_FC',        r'$\Delta$ Dim. ($D_{\mathrm{FC}}$)' + '\n(Part. ratio)', (-6.0, 15.5)),
     ('BrainAge_FC', r'$\Delta$ FC Brain-Age' + '\nreadout (yr)',  (-0.5, 3.6)),
 ]
 COLS_SPEC_S11 = [
-    (a, b, c.replace('(slice |W|=5 in b)', '(matched |W|=5)').replace('(slice |W|=1.2 in b)', '(matched |W|=1.2)'), d, e, f, g)
+    (a, b, c.replace('(common |W| in b)', '(common |W|)'), d, e, f, g)
     for (a, b, c, d, e, f, g) in COLS_SPEC
 ]
 COLS_SPEC = COLS_SPEC_S11

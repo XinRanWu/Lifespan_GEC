@@ -11,7 +11,7 @@ import os, glob, time, csv
 import multiprocessing as mp
 import numpy as np
 
-BASE = os.path.expanduser('~/WULab/Lifespan_GEC')
+BASE = os.path.expanduser('.')
 OUT_BASE = os.path.join(BASE, 'outputs/full_cohort_fbc376')
 STEP1_DIR = os.path.join(OUT_BASE, 'step1_extracted')
 IU = np.triu_indices(376, 1)

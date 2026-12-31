@@ -20,8 +20,8 @@ import numpy as np
 import h5py
 from scipy.signal import butter, filtfilt, detrend, hilbert
 
-BASE = os.path.expanduser('~/WULab/Lifespan_GEC')
-UKB  = os.path.expanduser('~/Data/UKBiobank')
+BASE = os.path.expanduser('.')
+UKB  = os.path.expanduser('./ukb_data')
 sys.path.insert(0, BASE)
 import hopf
 

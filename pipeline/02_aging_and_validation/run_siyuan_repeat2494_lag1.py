@@ -9,8 +9,8 @@ import h5py
 from scipy.signal import butter, filtfilt, detrend
 
 os.environ['HDF5_USE_FILE_LOCKING'] = 'FALSE'
-BASE = os.path.expanduser('~/WULab/Lifespan_GEC')
-UKB  = os.path.expanduser('~/Data/UKBiobank')
+BASE = os.path.expanduser('.')
+UKB  = os.path.expanduser('./ukb_data')
 WORK_DIR = os.path.join(BASE, 'validity_checks')
 
 TR = 0.735

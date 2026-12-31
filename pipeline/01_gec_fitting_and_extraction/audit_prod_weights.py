@@ -3,8 +3,8 @@
 import glob, os, csv
 import numpy as np
 
-SHARD_DIR = os.path.expanduser('~/WULab/Lifespan_GEC/outputs/full_cohort_fbc376/inst2')
-am = np.load(os.path.expanduser('~/WULab/Lifespan_GEC/fig7_ablation/atlas_meta_376.npz'), allow_pickle=True)
+SHARD_DIR = os.path.expanduser('./outputs/full_cohort_fbc376/inst2')
+am = np.load(os.path.expanduser('./fig7_ablation/atlas_meta_376.npz'), allow_pickle=True)
 yeo7 = am['yeo7'].astype(int)
 fpn = np.zeros(376, dtype=bool); fpn[:360] = (yeo7 == 6)
 dmn = np.zeros(376, dtype=bool); dmn[:360] = (yeo7 == 7)
@@ -12,7 +12,7 @@ m_fd = np.outer(fpn, dmn) | np.outer(dmn, fpn)
 
 # Load age map for FPN-DMN decomposition aging check
 age_map = {}
-with open(os.path.expanduser('~/WULab/Lifespan_GEC/production/qc_eids_inst2.csv')) as f:
+with open(os.path.expanduser('./production/qc_eids_inst2.csv')) as f:
     for r in csv.DictReader(f):
         try: age_map[int(float(r['eid']))] = float(r['AgeAttend_2_0'])
         except: pass

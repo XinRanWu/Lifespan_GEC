@@ -22,8 +22,8 @@ from scipy.spatial.distance import pdist, squareform
 
 os.environ['HDF5_USE_FILE_LOCKING'] = 'FALSE'
 
-BASE = os.path.expanduser('~/WULab/Lifespan_GEC')
-UKB  = os.path.expanduser('~/Data/UKBiobank')
+BASE = os.path.expanduser('.')
+UKB  = os.path.expanduser('./ukb_data')
 OUT_BASE = os.path.join(BASE, 'outputs/full_cohort_fbc376')
 STEP1_DIR = os.path.join(OUT_BASE, 'step1_extracted')
 PROD_DIR = os.path.join(BASE, 'production')

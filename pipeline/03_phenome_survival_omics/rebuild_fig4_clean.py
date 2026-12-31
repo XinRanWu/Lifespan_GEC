@@ -14,6 +14,7 @@ warnings.filterwarnings('ignore')
 import numpy as np
 import pandas as pd
 from scipy.stats import t as t_dist
+from statsmodels.stats.multitest import multipletests
 from lifelines import CoxPHFitter, KaplanMeierFitter
 import matplotlib as mpl
 mpl.use('Agg')
@@ -37,10 +38,10 @@ mpl.rcParams.update({
     'legend.frameon': False,
 })
 
-STEP1 = '/path/to/Lifespan_GEC/full_cohort_data/step1_extracted'
-DATA  = '/path/to/Lifespan_GEC/full_cohort_data'
-TBL   = '/path/to/UKBiobank/table'
-OUT   = '/path/to/Lifespan_GEC/full_cohort_data/fig4_outputs'
+STEP1 = './full_cohort_data/step1_extracted'
+DATA  = './full_cohort_data'
+TBL   = './ukb_tables/table'
+OUT   = './full_cohort_data/fig4_outputs'
 
 COL_COMP = '#1F5A99'
 COL_COOP = '#C85A32'
@@ -321,6 +322,7 @@ phe_df = pd.read_csv(f'{OUT}/TableS6_PhenomeWide_Assoc.csv')
 
 def plot_manhattan_ax(ax, trait_lbl, title_str):
     sub = phe_df[(phe_df['gec_trait'] == trait_lbl) & (phe_df['phenotype'] != 'Fluid intelligence score')].copy()
+    sub['q_fdr'] = multipletests(sub['p'].to_numpy(dtype=float), method='fdr_bh')[1]
     sub['dom_rank'] = sub['domain'].map({d: i for i, d in enumerate(DOM_ORDER)})
     sub = sub.sort_values(['dom_rank', 'p']).reset_index(drop=True)
     xs, dom_mids, dom_bounds = [], [], []
